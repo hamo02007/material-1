@@ -349,6 +349,54 @@ body.cTopOpen header{z-index:200!important}
 .cWrap.bot .cLinks{grid-template-columns:repeat(4,1fr)}
 @media(max-width:600px){.cWrap.bot .cLinks{grid-template-columns:1fr 1fr}.cBtn .tx small{display:none}.cBtn{padding:4px 10px 4px 4px}.cBtn img{width:34px;height:34px}}
 body.light .cPanel{background:rgba(24,24,27,.82)}
+
+/* ===================== v7: PERFORMANCE MODE (smooth on weakest CPUs) ===================== */
+/* 1) no live blur anywhere: same look via layered gradients (zero GPU cost) */
+*,*::before,*::after{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+#aura{display:none!important}
+body{background:radial-gradient(1200px 700px at 100% 0%,rgba(212,175,55,.10),transparent 60%),radial-gradient(1000px 700px at 0% 100%,rgba(122,28,46,.22),transparent 60%),var(--bg)}
+body.light{background:radial-gradient(1200px 700px at 100% 0%,rgba(212,175,55,.14),transparent 60%),radial-gradient(1000px 700px at 0% 100%,rgba(122,28,46,.08),transparent 60%),var(--bg)}
+:root{--glass:linear-gradient(160deg,rgba(34,32,36,.92),rgba(20,20,23,.94));--glass2:rgba(38,36,41,.9);--shadow:0 4px 14px rgba(0,0,0,.35)}
+body.light{--glass:linear-gradient(160deg,rgba(255,255,255,.96),rgba(250,247,240,.96));--glass2:rgba(255,255,255,.95);--shadow:0 3px 10px rgba(60,40,10,.08)}
+header{background:linear-gradient(160deg,#17120f,#0d0c0e)!important}
+nav{background:rgba(13,12,14,.97)!important}
+body.light nav{background:rgba(245,245,240,.98)!important}
+#side{background:linear-gradient(180deg,#18161a,#111014)!important}
+body.light #side{background:linear-gradient(180deg,#fbf9f3,#f1ede2)!important}
+#sideBtn,#sideRail{background:#7A1C2E!important}
+.cBtn{background:#18161a!important}
+.cPanel{background:#141417!important}
+#sideShade{background:rgba(0,0,0,.55)!important}
+/* glass edge highlight kept (cheap inset) */
+.card,.chapter,details.acc,.intro,.sim,.qz,.toc a,.scorebox,.lab-sec,.kbox{box-shadow:var(--shadow),var(--glassHi)!important}
+.lab-sec,.kbox,.opt,.chart-card .info{box-shadow:var(--glassHi)!important}
+
+/* 2) kill every infinite animation (they repaint the page forever) */
+.hs circle.halo{animation:none!important;opacity:.22}
+h1 span{animation:none!important;background-position:0 0}
+.progbar>div::after{display:none!important}
+
+/* 3) let the browser skip off-screen work */
+.chapter,.story-charts>.card,#p1>details.acc[open],#p2>details.acc[open]{content-visibility:auto;contain-intrinsic-size:auto 700px}
+.qz{content-visibility:auto;contain-intrinsic-size:auto 280px}
+#p3 .grid2>.card{content-visibility:auto;contain-intrinsic-size:auto 260px}
+.card,details.acc,.chapter{contain:layout paint style}
+.panel:not(.active){display:none!important}
+
+/* 4) cheaper motion: only opacity+transform, shorter, no hover lifts with big shadows */
+.rv{transition:opacity .45s ease-out,transform .45s ease-out!important;will-change:auto}
+.card,.chapter,details.acc,.toc a,.tab,.fbtn,.hbtn,.opt,.done-btn{transition:border-color .2s,background-color .2s,opacity .45s ease-out,transform .2s!important}
+@media(hover:hover){.card:hover,.toc a:hover,details.acc:hover{transform:none!important;box-shadow:var(--shadow),var(--glassHi)!important;border-color:rgba(212,175,55,.45)}}
+.panel.active{animation:panelIn .3s ease-out both!important}
+@keyframes panelIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+details.acc[open]>.accbody{animation:accIn .25s ease-out both!important}
+header .wrap>*{animation-duration:.5s!important}
+html{scroll-behavior:auto}
+
+/* 5) ultra-light mode for low-end devices / reduced motion */
+html.lite .rv{opacity:1!important;transform:none!important;transition:none!important}
+html.lite .panel.active,html.lite details.acc[open]>.accbody,html.lite header .wrap>*{animation:none!important}
+html.lite .card,html.lite .chapter,html.lite details.acc,html.lite .intro,html.lite .qz{box-shadow:none!important}
 </style>
 <meta name="theme-color" content="#0B0B0D">
 </head>
@@ -1672,7 +1720,7 @@ const dc=id=>DONE.has(id)?' done':'';
 const TABS=['📖 الحدوتة','🔬 أسئلة العملي','🎤 أسئلة الشفوي','🔀 ماذا يحدث لو؟','📚 القاموس','🏁 البروفة'];
 $('#tabs').innerHTML=TABS.map((t,i)=>`<button type="button" role="tab" class="tab${i?'':' active'}" data-tab="${i}">${t}<span class="cnt" id="cnt${i}"></span></button>`).join('');
 function openTab(i){ $$('.tab').forEach(b=>b.classList.toggle('active',+b.dataset.tab===i)); $$('.panel').forEach((p,j)=>p.classList.toggle('active',j===i)); try{localStorage.setItem('matStory_tab',i);}catch(e){} }
-$('#tabs').addEventListener('click',e=>{const b=e.target.closest('.tab'); if(b){openTab(+b.dataset.tab); window.scrollTo({top:$('nav').offsetTop,behavior:'smooth'});}});
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('.tab'); if(b){openTab(+b.dataset.tab); window.scrollTo({top:$('nav').offsetTop,behavior:'auto'});}});
 
 /* ---------- chart renderer ---------- */
 let chartSeq=0; const chartMap={};
@@ -1688,7 +1736,7 @@ function chartCard(ci){
 function showPoint(g){ const u=g.dataset.u, p=+g.dataset.p, d=CHARTS[chartMap[u]].hs[p];
   $$(`.hs[data-u="${u}"]`).forEach(x=>x.classList.toggle('sel',x===g)); $('#info_'+u).innerHTML=`<b>${esc(d[2])}</b><br>${fmt(d[3])}`; }
 document.addEventListener('click',e=>{const g=e.target.closest('.hs'); if(g) showPoint(g);});
-document.addEventListener('mouseover',e=>{const g=e.target.closest('.hs'); if(g) showPoint(g);});
+document.addEventListener('mouseover',e=>{const g=e.target.closest&&e.target.closest('.hs'); if(g&&!g.classList.contains('sel')) showPoint(g);});
 document.addEventListener('keydown',e=>{const g=e.target.closest&&e.target.closest('.hs'); if(g&&(e.key==='Enter'||e.key===' ')){e.preventDefault();showPoint(g);}});
 
 /* ---------- TAB 0: STORY ---------- */
@@ -1823,7 +1871,7 @@ window.norm=norm;
 let timer;
 function applyFilters(){const q=norm($('#globalSearch').value),counts=[0,0,0,0,0,0];
   $$('.panel').forEach((panel,pi)=>{
-    panel.querySelectorAll('.srch').forEach(el=>{const txt=norm(el.textContent+' '+(el.dataset.text||''));const m=!q||txt.includes(q);const fh=el.classList.contains('fhide')||el.classList.contains('ghide');
+    panel.querySelectorAll('.srch').forEach(el=>{const txt=el.__t||(el.__t=norm(el.textContent+' '+(el.dataset.text||'')));const m=!q||txt.includes(q);const fh=el.classList.contains('fhide')||el.classList.contains('ghide');
       el.classList.toggle('hidden',!m||fh); if(q&&m&&!fh){counts[pi]++; if(el.tagName==='DETAILS')el.open=true;}});
     panel.querySelectorAll('.srch-head').forEach(hd=>{let n=hd.nextElementSibling,any=false;while(n&&!n.classList.contains('srch-head')){if(n.classList.contains('srch')&&!n.classList.contains('hidden'))any=true;n=n.nextElementSibling;}hd.classList.toggle('hidden',!any||hd.classList.contains('fhide'));});
   });
@@ -1832,12 +1880,12 @@ function applyFilters(){const q=norm($('#globalSearch').value),counts=[0,0,0,0,0
   $('#searchInfo').textContent=q?(tot?`🔎 ${tot} نتيجة — الأرقام على التبويبات بتوريك فين`:'😕 مفيش نتايج، جرّب كلمة تانية أو بالإنجليزي'):'';
   if(q&&tot){const cur=$$('.tab').findIndex(t=>t.classList.contains('active'));if(!counts[cur])openTab(counts.findIndex(c=>c>0));}}
 window.applyFilters=applyFilters;
-$('#globalSearch').addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(applyFilters,150);});
+$('#globalSearch').addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(applyFilters,250);});
 
 function setTheme(l){document.body.classList.toggle('light',l);$('#themeBtn').textContent=l?'🌙 داكن':'☀️ فاتح';try{localStorage.setItem('matStory_theme',l?'l':'d');}catch(e){}}
 $('#themeBtn').onclick=()=>setTheme(!document.body.classList.contains('light'));
 try{setTheme(localStorage.getItem('matStory_theme')==='l');const t=+localStorage.getItem('matStory_tab');if(t>=0&&t<6)openTab(t);}catch(e){}
-window.addEventListener('scroll',()=>{$('#toTop').style.display=scrollY>600?'block':'none';},{passive:true});
+
 $('#toTop').onclick=()=>window.scrollTo({top:0,behavior:'smooth'});
 progress(); applyFilters();
 })();
@@ -1978,7 +2026,7 @@ document.addEventListener('click',e=>{if(e.target.closest('[data-done]'))setTime
 /* ===================== v5: WATERMARK + AURA + MOTION ===================== */
 (function(){
 const $=s=>document.querySelector(s),$$=s=>Array.from(document.querySelectorAll(s));
-const aura=document.createElement('div');aura.id='aura';aura.innerHTML='<i></i><i></i><i></i>';document.body.prepend(aura);
+
 
 const linksHTML=OWNER.links.map(l=>`<a class="cLink" href="${l.url}" target="_blank" rel="noopener noreferrer" aria-label="${l.label}"><span class="ic">${l.svg}</span><span>${l.label}</span></a>`).join('');
 function contactBox(id,extra){
@@ -2005,18 +2053,37 @@ function arm(root){(root||document).querySelectorAll(sel).forEach(el=>{if(el.dat
 arm();
 /* reveal whatever is already visible inside newly shown tabs */
 document.addEventListener('click',e=>{
-  const t=e.target.closest('.tab,[data-go]');if(t)setTimeout(()=>{$$('.panel.active .rv:not(.in)').forEach(el=>{const r=el.getBoundingClientRect();if(r.top<innerHeight&&r.bottom>0)el.classList.add('in');});},60);
+  
   const d=e.target.closest('[data-done]');if(d){d.classList.remove('pop');void d.offsetWidth;d.classList.add('pop');}
   if(e.target.id==='qNew')setTimeout(()=>arm($('#quizBox')),30);
 });
 /* search: show matches instantly */
 const gs=$('#globalSearch');if(gs)gs.addEventListener('input',()=>setTimeout(()=>$$('.rv:not(.hidden)').forEach(el=>el.classList.add('in')),200));
 /* toTop fade */
-const tt=$('#toTop');if(tt){tt.style.display='block';const f=()=>{const s=scrollY>600;tt.style.opacity=s?1:0;tt.style.transform=s?'none':'translateY(20px) scale(.8)';tt.style.pointerEvents=s?'auto':'none';};addEventListener('scroll',f,{passive:true});f();}
+
 /* smooth vh on mobile browsers */
 const setVh=()=>document.documentElement.style.setProperty('--vh',innerHeight*0.01+'px');setVh();addEventListener('resize',setVh,{passive:true});
 })();
 
+
+/* ===================== v7: PERFORMANCE RUNTIME ===================== */
+(function(){
+/* detect weak devices -> ultra-light */
+try{
+  const n=navigator, cores=n.hardwareConcurrency||2, mem=n.deviceMemory||2;
+  const reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const saveData=n.connection&&n.connection.saveData;
+  if(cores<=4||mem<=3||reduce||saveData) document.documentElement.classList.add('lite');
+}catch(e){}
+/* rAF-throttled scroll: one style write per frame max */
+const tt=document.getElementById('toTop');
+let ticking=false,shown=null;
+function onScroll(){ if(ticking) return; ticking=true; requestAnimationFrame(()=>{ticking=false;
+  const s=scrollY>600; if(s===shown) return; shown=s;
+  if(tt){tt.style.opacity=s?1:0;tt.style.transform=s?'none':'translateY(20px) scale(.8)';tt.style.pointerEvents=s?'auto':'none';}
+});}
+addEventListener('scroll',onScroll,{passive:true}); onScroll();
+})();
 </script>
 </body>
 </html>
